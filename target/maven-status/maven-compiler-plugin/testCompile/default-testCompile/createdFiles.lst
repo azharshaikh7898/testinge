@@ -1,0 +1,6 @@
+pages/CartPage.class
+pages/CheckoutPage.class
+tests/PurchaseTest.class
+pages/ProductsPage.class
+pages/LoginPage.class
+utils/BaseTest.class
