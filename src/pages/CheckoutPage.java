@@ -1,11 +1,13 @@
 package pages;
 
+import java.time.Duration;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.Keys;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.support.ui.ExpectedCondition;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
@@ -37,20 +39,40 @@ public class CheckoutPage {
     }
 
     private void fillInput(WebElement element, String value, String fieldName) {
+        wait.until(ExpectedConditions.elementToBeClickable(element));
         element.click();
-        element.clear();
+        element.sendKeys(Keys.chord(Keys.CONTROL, "a"), Keys.DELETE);
         element.sendKeys(value);
 
-        String domValue = element.getDomProperty("value");
-        if (!value.equals(domValue)) {
-            String setValueScript = "arguments[0].value = arguments[1];"
-                    + "arguments[0].dispatchEvent(new Event('input', { bubbles: true }));"
-                    + "arguments[0].dispatchEvent(new Event('change', { bubbles: true }));";
+        if (!waitForFieldValue(element, value)) {
+            String setValueScript = "const input = arguments[0];"
+                    + "const newValue = arguments[1];"
+                    + "const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');"
+                    + "descriptor.set.call(input, newValue);"
+                    + "input.dispatchEvent(new Event('input', { bubbles: true }));"
+                    + "input.dispatchEvent(new Event('change', { bubbles: true }));";
             ((JavascriptExecutor) driver).executeScript(setValueScript, element, value);
         }
 
-        if (!value.equals(element.getDomProperty("value"))) {
+        if (!waitForFieldValue(element, value)) {
             throw new AssertionError(fieldName + " was not populated in checkout form");
+        }
+    }
+
+    private boolean waitForFieldValue(WebElement element, String expectedValue) {
+        ExpectedCondition<Boolean> valueMatches = d -> {
+            String domValue = element.getDomProperty("value");
+            if (domValue == null) {
+                domValue = element.getAttribute("value");
+            }
+            return expectedValue.equals(domValue);
+        };
+
+        try {
+            new WebDriverWait(driver, Duration.ofSeconds(2)).until(valueMatches);
+            return true;
+        } catch (TimeoutException ignored) {
+            return false;
         }
     }
 
@@ -60,7 +82,7 @@ public class CheckoutPage {
         ((JavascriptExecutor) driver).executeScript("arguments[0].click();", continueBtn);
 
         try {
-            new WebDriverWait(driver, java.time.Duration.ofSeconds(4))
+            new WebDriverWait(driver, Duration.ofSeconds(4))
                     .until(ExpectedConditions.urlContains("checkout-step-two"));
             return;
         } catch (TimeoutException ignored) {
@@ -82,7 +104,7 @@ public class CheckoutPage {
     public void finishOrder() {
         wait.until(ExpectedConditions.urlContains("checkout-step-two"));
         WebElement finish = wait.until(ExpectedConditions.visibilityOfElementLocated(finishButton));
-        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'});", finish);
+        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: " + "'center'});", finish);
         ((JavascriptExecutor) driver).executeScript("arguments[0].click();", finish);
     }
 
